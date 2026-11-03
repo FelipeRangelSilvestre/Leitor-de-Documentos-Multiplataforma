@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leitor · Biblioteca</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <a class="marca-logo" href="/">📖 Leitor</a>
+    <div class="sessao">
+      <label>Usuário
+        <select id="usuario"></select>
+      </label>
+      <label>Este dispositivo
+        <input id="dispositivo" maxlength="40">
+      </label>
+    </div>
+  </header>
+
+  <main class="biblioteca">
+    <div class="barra-titulo">
+      <div>
+        <h1>Minha biblioteca</h1>
+        <p class="sub">Ordenada pelos documentos abertos mais recentemente</p>
+      </div>
+      <label class="botao primario">
+        + Enviar PDF
+        <input id="arquivo" type="file" accept="application/pdf" hidden>
+      </label>
+    </div>
+
+    <div id="lista" class="grade"></div>
+    <p id="vazio" class="vazio" hidden>Nenhum documento ainda. Envie um PDF para começar.</p>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/biblioteca.js"></script>
+</body>
+</html>

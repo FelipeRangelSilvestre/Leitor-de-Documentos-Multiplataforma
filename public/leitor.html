@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leitor</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body class="tela-leitor">
+  <header class="topo topo-leitor">
+    <a class="botao discreto" id="voltar" href="/">← Biblioteca</a>
+    <div class="titulo-doc">
+      <strong id="titulo">Carregando...</strong>
+      <span id="indicador">—</span>
+    </div>
+    <div class="ferramentas">
+      <span id="status" class="status">conectando...</span>
+      <button id="marcar" class="botao" title="Arraste sobre a página para marcar um trecho">🖍 Marcar</button>
+      <div class="cores" id="cores">
+        <button data-cor="#ffd54f" class="ativa" style="--c:#ffd54f" title="Amarelo"></button>
+        <button data-cor="#81c784" style="--c:#81c784" title="Verde"></button>
+        <button data-cor="#64b5f6" style="--c:#64b5f6" title="Azul"></button>
+        <button data-cor="#f06292" style="--c:#f06292" title="Rosa"></button>
+      </div>
+      <label class="offline" title="Simula a perda de conexão para testar o RN02">
+        <input type="checkbox" id="offline"> Offline
+      </label>
+      <button id="painel-botao" class="botao">Anotações <span id="pendentes" class="selo" hidden>0</span></button>
+    </div>
+  </header>
+
+  <div class="area-leitor">
+    <div id="paginas" class="paginas"></div>
+    <aside id="painel" class="painel">
+      <h2>Anotações</h2>
+      <p class="sub">Dispositivo: <strong id="nome-dispositivo"></strong></p>
+      <div id="lista-anotacoes"></div>
+    </aside>
+  </div>
+
+  <script src="/vendor/pdfjs/pdf.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/leitor.js"></script>
+</body>
+</html>

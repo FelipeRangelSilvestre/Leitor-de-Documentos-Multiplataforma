@@ -1,0 +1,24 @@
+# Bancos de dados do projeto. Subir com:  docker compose up -d
+services:
+  mongo:
+    image: mongo:7
+    container_name: leitor-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-dados:/data/db
+      - ./db:/scripts:ro          # permite rodar os scripts .mongosh.js de dentro do container
+
+  redis:
+    image: redis:7-alpine
+    container_name: leitor-redis
+    # AOF com fsync a cada 1 s: se o Redis reiniciar, perde no máximo 1 s de posições
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-dados:/data
+
+volumes:
+  mongo-dados:
+  redis-dados:
