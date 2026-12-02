@@ -1,4 +1,5 @@
 const { ObjectId } = require('mongodb');
+const auth = require('../servicos/autenticacao');
 
 // Erro com status HTTP (o tratador de erros do server.js usa o status)
 function erro(status, mensagem) {
@@ -12,13 +13,19 @@ function idOuErro(valor, nome = 'id') {
   return new ObjectId(valor);
 }
 
-// "Login" simplificado da PoC: o usuário escolhido na tela vem no cabeçalho x-usuario-id.
-// (Em produção seria um token JWT. Autenticação está fora do escopo desta versão.)
-// Não consulta o banco de propósito: a rota de posição precisa ser leve.
-function exigirUsuario(req, res, next) {
-  const id = req.get('x-usuario-id');
-  if (!id || !ObjectId.isValid(id)) return res.status(401).json({ erro: 'Selecione um usuário' });
-  req.usuarioId = new ObjectId(id);
+// Login: o token da sessão vem no cabeçalho "Authorization: Bearer <token>".
+// Onde o navegador não envia cabeçalho (<img> da capa e EventSource), vem na URL (?t=).
+// Validar = 1 GET no Redis; o MongoDB não é consultado, porque a rota de posição precisa ser leve.
+async function exigirUsuario(req, res, next) {
+  if (req.usuarioId) return next(); // já validado por outro roteador nesta requisição
+  const cabecalho = req.get('authorization') || '';
+  const token = cabecalho.startsWith('Bearer ') ? cabecalho.slice(7) : req.query.t;
+  const usuarioId = await auth.usuarioDaSessao(token);
+  if (!usuarioId) return res.status(401).json({ erro: 'Faça login para continuar' });
+  req.usuarioId = usuarioId;
+  req.token = token;
+  // O cache do PWA (service worker) guarda uma cópia separada por sessão
+  res.vary('Authorization');
   req.dispositivo = String(req.get('x-dispositivo') || 'desconhecido').slice(0, 40);
   next();
 }

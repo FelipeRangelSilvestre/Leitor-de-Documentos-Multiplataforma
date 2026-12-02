@@ -1,14 +1,28 @@
 // Funções compartilhadas entre a biblioteca e o leitor
 
-// Usuário escolhido fica no localStorage (vale para todas as abas).
+// Sessão de login fica no localStorage (vale para todas as abas deste navegador).
 // Nome do dispositivo fica no sessionStorage (cada aba/janela pode simular um dispositivo diferente).
+function lerLocal(chave) {
+  try { return localStorage.getItem(chave) || ''; } catch { return ''; }
+}
 const Sessao = {
-  get usuario() { return localStorage.getItem('usuario_id') || ''; },
-  set usuario(v) { localStorage.setItem('usuario_id', v); },
+  get token() { return lerLocal('sessao_token'); },
+  get usuario() { return lerLocal('usuario_id'); }, // id do usuário: separa os dados offline de cada conta
+  get nome() { return lerLocal('usuario_nome'); },
+  entrar({ token, usuario }) {
+    localStorage.setItem('sessao_token', token);
+    localStorage.setItem('usuario_id', usuario._id);
+    localStorage.setItem('usuario_nome', usuario.nome);
+  },
+  limpar() {
+    ['sessao_token', 'usuario_id', 'usuario_nome'].forEach((c) => { try { localStorage.removeItem(c); } catch { /* ok */ } });
+  },
   get dispositivo() {
     let d = sessionStorage.getItem('dispositivo');
     if (!d) {
-      const tipo = /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Celular' : 'Computador';
+      const ua = navigator.userAgent;
+      const tablet = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua));
+      const tipo = tablet ? 'Tablet' : /Mobi|Android|iPhone/i.test(ua) ? 'Celular' : 'Computador';
       d = `${tipo}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
       sessionStorage.setItem('dispositivo', d);
     }
@@ -18,7 +32,27 @@ const Sessao = {
 };
 
 function cabecalhos(extra = {}) {
-  return { 'x-usuario-id': Sessao.usuario, 'x-dispositivo': Sessao.dispositivo, ...extra };
+  return { Authorization: `Bearer ${Sessao.token}`, 'x-dispositivo': Sessao.dispositivo, ...extra };
+}
+
+const naTelaDeLogin = () => location.pathname.startsWith('/login');
+
+function irParaLogin() {
+  location.href = `/login.html?voltar=${encodeURIComponent(location.pathname + location.search)}`;
+}
+
+// Páginas que precisam de login chamam isto no começo
+function exigirLogin() {
+  if (!Sessao.token) {
+    irParaLogin();
+    throw new Error('Faça login para continuar');
+  }
+}
+
+async function sair() {
+  try { await api('POST', '/api/auth/sair'); } catch { /* mesmo offline, sai deste aparelho */ }
+  Sessao.limpar();
+  location.href = '/login.html';
 }
 
 async function api(metodo, url, corpo, opcoes = {}) {
@@ -29,9 +63,21 @@ async function api(metodo, url, corpo, opcoes = {}) {
     ...opcoes,
   });
   const dados = await resp.json().catch(() => null);
+  // Sessão expirada ou encerrada em outro lugar: volta para o login
+  if (resp.status === 401 && !naTelaDeLogin() && !url.startsWith('/api/auth/sair')) {
+    Sessao.limpar();
+    irParaLogin();
+  }
   if (!resp.ok) throw new Error(dados?.erro || `Erro ${resp.status}`);
   return dados;
 }
+
+// Nome do usuário e botão "Sair" no topo das páginas
+document.addEventListener('DOMContentLoaded', () => {
+  const nome = document.getElementById('nome-usuario');
+  if (nome) nome.textContent = Sessao.nome;
+  document.getElementById('sair')?.addEventListener('click', sair);
+});
 
 // UUID que funciona também fora de HTTPS (ex.: celular acessando pelo IP da rede)
 function novoId() {
@@ -55,6 +101,33 @@ function tempoAtras(data) {
 function escaparHtml(t) {
   return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// ---------- PWA: app instalável e com cópia offline ----------
+// O service worker só funciona em HTTPS ou em localhost (veja o README, seção "Instalar no celular")
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
+// O Chrome/Edge avisam quando o app pode ser instalado: mostramos o botão "Instalar app"
+let pedidoInstalacao = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  pedidoInstalacao = e;
+  const botao = document.getElementById('instalar');
+  if (botao) botao.hidden = false;
+});
+window.addEventListener('appinstalled', () => {
+  const botao = document.getElementById('instalar');
+  if (botao) botao.hidden = true;
+  aviso('App instalado! Procure o ícone "Leitor" na tela inicial.', 'ok');
+});
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('#instalar') && pedidoInstalacao) {
+    pedidoInstalacao.prompt();
+    await pedidoInstalacao.userChoice.catch(() => {});
+    pedidoInstalacao = null;
+  }
+});
 
 let timerAviso;
 function aviso(texto, tipo = '') {

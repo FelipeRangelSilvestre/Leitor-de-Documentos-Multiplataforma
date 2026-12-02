@@ -1,5 +1,5 @@
 // =====================================================================
-// AS 5 CONSULTAS CRÍTICAS + CRUD (scripts reais usados pelo sistema)
+// AS 5 CONSULTAS CRÍTICAS + CRUD + estatísticas (scripts reais usados pelo sistema)
 // Executar (com o docker compose rodando e depois do "npm run seed"):
 //   docker exec -it leitor-mongo mongosh leitor /scripts/consultas.mongosh.js
 // =====================================================================
@@ -164,8 +164,59 @@ db.progresso.aggregate([
   { $sort: { leitores: -1 } },
 ]).forEach((g) => print(`   ${g._id.padEnd(32)} leitores: ${g.leitores}  média: ${g.progresso_medio.toFixed(1)}%  concluídos: ${g.concluidos}`));
 
+// ---------------------------------------------------------------------
+titulo('NOVO - Marcadores (páginas favoritadas) da Ana na apostila');
+// ---------------------------------------------------------------------
+print('São anotações do tipo "marcador": usam o mesmo índice e a mesma sincronização offline (RN02).');
+db.anotacoes.find({ usuario_id: ana._id, documento_id: apostila._id, tipo: 'marcador', deletado: false }, { _id: 0, pagina: 1, dispositivo: 1 })
+  .sort({ pagina: 1 }).forEach((m) => print(`   página ${m.pagina} (marcada no ${m.dispositivo})`));
+
+// ---------------------------------------------------------------------
+titulo('NOVO - Estatísticas de leitura (coleção TIME SERIES + aggregation)');
+// ---------------------------------------------------------------------
+const info = db.getCollectionInfos({ name: 'sessoes_leitura' })[0];
+print(`Tipo da coleção: ${info.type} · timeField: ${info.options.timeseries.timeField} · metaField: ${info.options.timeseries.metaField} · granularidade: ${info.options.timeseries.granularity}`);
+print(`Medições guardadas: ${db.sessoes_leitura.countDocuments()} (cada uma = ~30 s de leitura ativa)`);
+
+print('\nMinutos lidos por dia pela Ana nos últimos 7 dias (fuso de Manaus):');
+db.sessoes_leitura.aggregate([
+  { $match: { 'meta.usuario_id': ana._id, inicio: { $gte: new Date(Date.now() - 7 * 86400000) } } },
+  { $group: {
+    _id: { $dateToString: { format: '%Y-%m-%d', date: '$inicio', timezone: 'America/Manaus' } },
+    minutos: { $sum: { $divide: ['$segundos', 60] } },
+    paginas: { $sum: '$paginas' },
+  } },
+  { $sort: { _id: 1 } },
+]).forEach((d) => print(`   ${d._id}  ${'█'.repeat(Math.round(d.minutos / 2)).padEnd(22)} ${Math.round(d.minutos)} min · ${d.paginas} páginas`));
+
+print('\nDocumentos mais lidos no mês, com título da biblioteca ($lookup em progresso):');
+db.sessoes_leitura.aggregate([
+  { $match: { 'meta.usuario_id': ana._id, inicio: { $gte: new Date(Date.now() - 30 * 86400000) } } },
+  { $group: { _id: '$meta.documento_id', segundos: { $sum: '$segundos' } } },
+  { $sort: { segundos: -1 } },
+  { $lookup: {
+    from: 'progresso', let: { doc: '$_id' },
+    pipeline: [{ $match: { $expr: { $and: [{ $eq: ['$documento_id', '$$doc'] }, { $eq: ['$usuario_id', ana._id] }] } } }],
+    as: 'livro',
+  } },
+  { $unwind: '$livro' },
+]).forEach((m) => print(`   ${m.livro.titulo.padEnd(32)} ${Math.round(m.segundos / 60)} min · ${m.livro.percentual}% lido`));
+
+const [ritmo] = db.sessoes_leitura.aggregate([
+  { $match: { 'meta.usuario_id': ana._id } },
+  { $group: { _id: null, segundos: { $sum: '$segundos' }, paginas: { $sum: '$paginas' } } },
+  { $project: { _id: 0, seg_por_pagina: { $round: [{ $divide: ['$segundos', '$paginas'] }, 0] } } },
+]).toArray();
+print(`\nRitmo médio da Ana: ${ritmo.seg_por_pagina} s por página (usado no "tempo para terminar" do leitor)`);
+
+// ---------------------------------------------------------------------
+titulo('NOVO - Capas no GridFS');
+// ---------------------------------------------------------------------
+print(`Capas salvas (bucket "capas"): ${db.getCollection('capas.files').countDocuments()}`);
+print('Elas são geradas pelo navegador na primeira vez que a biblioteca abre (depois do seed).');
+
 print('\nÍndices criados:');
-['usuarios', 'progresso', 'anotacoes'].forEach((c) => {
+['usuarios', 'progresso', 'anotacoes', 'sessoes_leitura'].forEach((c) => {
   db.getCollection(c).getIndexes().forEach((i) => print(`   ${c}.${i.name}  ${JSON.stringify(i.key)}${i.unique ? '  (único)' : ''}`));
 });
 print('');

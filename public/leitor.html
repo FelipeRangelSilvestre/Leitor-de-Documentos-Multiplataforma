@@ -5,17 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leitor</title>
   <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2f6f73">
+  <link rel="icon" type="image/png" href="/icones/favicon.png">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
 </head>
 <body class="tela-leitor">
   <header class="topo topo-leitor">
     <a class="botao discreto" id="voltar" href="/">← Biblioteca</a>
     <div class="titulo-doc">
       <strong id="titulo">Carregando...</strong>
-      <span id="indicador">—</span>
+      <span id="sub-dispositivo"></span>
     </div>
     <div class="ferramentas">
       <span id="status" class="status">conectando...</span>
-      <button id="marcar" class="botao" title="Arraste sobre a página para marcar um trecho">🖍 Marcar</button>
+
+      <div class="segmentado" role="group" aria-label="Modo de leitura">
+        <button id="modo-rolagem" class="seg" title="Rolar as páginas para baixo">Rolagem</button>
+        <button id="modo-livro" class="seg" title="Virar as páginas como um livro">📖 Livro</button>
+      </div>
+
+      <div class="menu-aa">
+        <button id="aa" class="botao" aria-expanded="false" aria-controls="menu-tema" title="Tema de leitura e zoom">Aa</button>
+        <div id="menu-tema" class="popover" hidden>
+          <p class="rotulo">Tema de leitura</p>
+          <div class="temas">
+            <button data-tema="claro" class="tema-claro-amostra">Claro</button>
+            <button data-tema="sepia" class="tema-sepia-amostra">Sépia</button>
+            <button data-tema="escuro" class="tema-escuro-amostra">Escuro</button>
+          </div>
+          <p class="rotulo">Zoom</p>
+          <p class="dica-zoom">Use os dois dedos (pinça) ou toque duas vezes na página. No computador: Ctrl + rodinha do mouse, as teclas + e −, ou os botões da barra de baixo.</p>
+        </div>
+      </div>
+
+      <button id="marcador" class="botao" title="Marcar esta página (marcador)" aria-pressed="false">🔖</button>
+      <button id="marcar" class="botao" title="Arraste sobre a página para destacar um trecho">🖍 Destacar</button>
       <div class="cores" id="cores">
         <button data-cor="#ffd54f" class="ativa" style="--c:#ffd54f" title="Amarelo"></button>
         <button data-cor="#81c784" style="--c:#81c784" title="Verde"></button>
@@ -25,20 +52,62 @@
       <label class="offline" title="Simula a perda de conexão para testar o RN02">
         <input type="checkbox" id="offline"> Offline
       </label>
-      <button id="painel-botao" class="botao">Anotações <span id="pendentes" class="selo" hidden>0</span></button>
+      <button id="painel-botao" class="botao" title="Anotações, sumário e marcadores">☰ <span id="pendentes" class="selo" hidden>0</span></button>
     </div>
   </header>
 
   <div class="area-leitor">
-    <div id="paginas" class="paginas"></div>
+    <div class="palco">
+      <div id="paginas" class="paginas"><div id="folhas" class="folhas"></div></div>
+
+      <div id="area-livro" class="area-livro" hidden>
+        <button id="anterior" class="seta" aria-label="Página anterior">‹</button>
+        <div id="livro-moldura" class="livro-moldura"></div>
+        <button id="proxima" class="seta" aria-label="Próxima página">›</button>
+      </div>
+
+      <!-- Lupa: página ampliada (zoom no modo livro) -->
+      <div id="lupa" class="lupa" hidden>
+        <div class="lupa-barra">
+          <button id="lupa-anterior" class="botao-zoom" aria-label="Página anterior">‹</button>
+          <span id="lupa-info">Página 1</span>
+          <button id="lupa-proxima" class="botao-zoom" aria-label="Próxima página">›</button>
+          <span class="espaco"></span>
+          <button id="lupa-fechar" class="botao primario">✕ Fechar zoom</button>
+        </div>
+        <div id="lupa-area" class="lupa-area">
+          <div id="lupa-folha" class="lupa-folha"><canvas></canvas><div class="camada"></div></div>
+        </div>
+      </div>
+
+      <footer class="barra-progresso">
+        <input type="range" id="slider" min="1" max="1" value="1" aria-label="Ir para a página">
+        <div class="info">
+          <span id="info-pagina">—</span>
+          <div class="zoom-barra" role="group" aria-label="Zoom">
+            <button id="zoom-menos" class="botao-zoom" aria-label="Diminuir o zoom">−</button>
+            <button id="zoom-valor" class="botao-zoom valor" title="Voltar para 100%">100%</button>
+            <button id="zoom-mais" class="botao-zoom" aria-label="Aumentar o zoom">+</button>
+          </div>
+          <span id="info-tempo"></span>
+        </div>
+      </footer>
+    </div>
+
     <aside id="painel" class="painel">
-      <h2>Anotações</h2>
-      <p class="sub">Dispositivo: <strong id="nome-dispositivo"></strong></p>
-      <div id="lista-anotacoes"></div>
+      <div class="abas" role="tablist">
+        <button data-aba="anotacoes" class="ativa" role="tab">Anotações</button>
+        <button data-aba="sumario" role="tab">Sumário</button>
+        <button data-aba="marcadores" role="tab">Marcadores</button>
+      </div>
+      <div id="aba-anotacoes" class="aba"><div id="lista-anotacoes"></div></div>
+      <div id="aba-sumario" class="aba" hidden><div id="lista-sumario"></div></div>
+      <div id="aba-marcadores" class="aba" hidden><div id="lista-marcadores"></div></div>
     </aside>
   </div>
 
   <script src="/vendor/pdfjs/pdf.min.js"></script>
+  <script src="/vendor/page-flip/page-flip.browser.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/leitor.js"></script>
 </body>

@@ -24,6 +24,12 @@ redis.call('HSET', KEYS[1], 'ts', ARGV[1], 'pagina', ARGV[2], 'scroll_y', ARGV[3
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[5]))
 if ARGV[6] == '1' then
   redis.call('SADD', KEYS[2], KEYS[1])
+  -- Pub/Sub: avisa na hora os outros aparelhos que estão com o documento aberto
+  -- canal "eventos:{usuario}:{documento}" (KEYS[1] = "pos:{usuario}:{documento}")
+  redis.call('PUBLISH', 'eventos:' .. string.sub(KEYS[1], 5), cjson.encode({
+    tipo = 'posicao', pagina = tonumber(ARGV[2]), scroll_y = tonumber(ARGV[3]),
+    ts = tonumber(ARGV[1]), dispositivo = ARGV[4]
+  }))
 end
 return 1
 `;

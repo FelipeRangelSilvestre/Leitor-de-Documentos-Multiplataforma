@@ -1,6 +1,7 @@
 // Anotações e marcações (RF02) com sincronização offline (RN02)
 const express = require('express');
 const conexao = require('../db/conexao');
+const eventos = require('../servicos/eventos');
 const { erro, idOuErro, exigirUsuario } = require('./util');
 
 const router = express.Router();
@@ -11,7 +12,7 @@ const num01 = (v) => typeof v === 'number' && v >= 0 && v <= 1;
 // Valida uma anotação vinda do dispositivo. Retorna null se for inválida.
 function validar(a) {
   if (!a || typeof a.client_id !== 'string' || a.client_id.length < 8 || a.client_id.length > 64) return null;
-  if (!['highlight', 'nota'].includes(a.tipo)) return null;
+  if (!['highlight', 'nota', 'marcador'].includes(a.tipo)) return null;
   if (!Number.isInteger(a.pagina) || a.pagina < 1) return null;
   const c = a.coords || {};
   if (![c.x, c.y, c.largura, c.altura].every(num01)) return null;
@@ -87,6 +88,11 @@ router.post('/anotacoes/sync', async (req, res) => {
       resultado.aplicadas = e.result.upsertedCount + e.result.modifiedCount;
       resultado.ignoradas = erros.length; // o servidor já tinha uma versão mais nova
     }
+  }
+
+  // Avisa na hora os outros aparelhos com o documento aberto (Redis Pub/Sub)
+  if (resultado.aplicadas) {
+    await eventos.publicar(req.usuarioId, documentoId, { tipo: 'anotacoes', dispositivo: req.dispositivo });
   }
 
   resultado.anotacoes = (await listar(req.usuarioId, documentoId)).map(paraCliente);

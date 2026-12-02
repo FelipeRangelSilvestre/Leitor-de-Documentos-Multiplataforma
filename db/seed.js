@@ -5,6 +5,9 @@ const conexao = require('../src/db/conexao');
 const { criarEstrutura } = require('../src/db/estrutura');
 const { gravarPdf } = require('../src/db/arquivos');
 const { gerarPdf, rgb } = require('./gerarPdf');
+const { gerarHash } = require('../src/servicos/autenticacao');
+
+const SENHA_DEMO = '123456'; // senha de todos os usuários de exemplo
 
 const USUARIOS_SINTETICOS = 1000; // volume para testar índices e consultas
 
@@ -43,20 +46,25 @@ async function main() {
 
   console.log('1/5 Apagando banco antigo...');
   await db.dropDatabase();
-  for await (const k of redis.scanIterator({ MATCH: 'pos:*', COUNT: 500 })) await redis.del(k);
+  // Posições, sessões de login e contadores de tentativa do banco antigo
+  for (const padrao of ['pos:*', 'sessao:*', 'tentativas:*']) {
+    for await (const k of redis.scanIterator({ MATCH: padrao, COUNT: 500 })) await redis.del(k);
+  }
 
   console.log('2/5 Criando coleções, validações e índices...');
   await criarEstrutura(db);
 
   console.log('3/5 Criando usuários...');
   const agora = new Date();
+  // Um único hash para todos os usuários de exemplo (calcular 1003 hashes scrypt deixaria o seed lento)
+  const senhaHash = await gerarHash(SENHA_DEMO);
   const demo = [
     { nome: 'Ana Souza', email: 'ana@exemplo.com' },
     { nome: 'Bruno Lima', email: 'bruno@exemplo.com' },
     { nome: 'Carla Mendes', email: 'carla@exemplo.com' },
-  ].map((u) => ({ ...u, demo: true, criado_em: agora }));
+  ].map((u) => ({ ...u, senha_hash: senhaHash, demo: true, criado_em: agora }));
   const sinteticos = Array.from({ length: USUARIOS_SINTETICOS }, (_, i) => ({
-    nome: `Usuário ${i + 1}`, email: `usuario${i + 1}@teste.com`, demo: false, criado_em: agora,
+    nome: `Usuário ${i + 1}`, email: `usuario${i + 1}@teste.com`, senha_hash: senhaHash, demo: false, criado_em: agora,
   }));
   await db.collection('usuarios').insertMany([...demo, ...sinteticos]);
   const [ana, bruno, carla] = demo;
@@ -104,14 +112,50 @@ async function main() {
       }
     }
   }
+  // Marcadores (páginas favoritadas) da Ana: são anotações do tipo "marcador"
+  for (const pagina of [6, 18]) {
+    const m = anotacao(ana._id, apostila, pagina, '', 200, 'Celular');
+    anots.push({ ...m, tipo: 'marcador', cor: '#e53935', coords: { x: 0, y: 0, largura: 0, altura: 0 } });
+  }
+
   await db.collection('progresso').insertMany(progs);
   await db.collection('anotacoes').insertMany(anots);
 
-  console.log('\nSeed concluído:');
-  for (const c of ['usuarios', 'documentos', 'progresso', 'anotacoes', 'pdfs.files', 'pdfs.chunks']) {
-    console.log(`  ${c.padEnd(12)} ${await db.collection(c).countDocuments()}`);
+  // Sessões de leitura (time series): uma medição a cada 30 s de leitura
+  console.log('     Gerando histórico de leitura (time series)...');
+  const sessoes = [];
+  function lerPorMinutos(usuario, doc, diasAtras, minutos, dispositivo) {
+    const medicoes = minutos * 2;
+    const fim = diasAtras === 0
+      ? Date.now() - 10 * 60_000
+      : Date.now() - diasAtras * 86_400_000 + inteiro(-3, 3) * 3_600_000;
+    for (let k = 0; k < medicoes; k++) {
+      sessoes.push({
+        inicio: new Date(fim - (medicoes - k) * 30_000),
+        meta: { usuario_id: usuario._id, documento_id: doc._id },
+        segundos: 30,
+        paginas: k % 3 === 0 ? 1 : 0, // ~90 s por página
+        dispositivo,
+      });
+    }
   }
-  console.log('\nUsuários para entrar: Ana Souza, Bruno Lima, Carla Mendes\n');
+  for (let d = 0; d <= 20; d++) {
+    if (d === 6 || d === 11 || d === 15) continue; // dias sem leitura: a sequência atual é de 6 dias
+    lerPorMinutos(ana, escolher(docs), d, inteiro(8, 40), escolher(DISPOSITIVOS));
+  }
+  for (const d of [0, 1, 3, 4, 8]) lerPorMinutos(bruno, escolher([apostila, guia]), d, inteiro(5, 25), 'Celular');
+  lerPorMinutos(carla, cap, 0, 12, 'Notebook');
+  for (const u of sinteticos.slice(0, 300)) {
+    lerPorMinutos(u, escolher(docs), inteiro(0, 20), inteiro(3, 15), escolher(DISPOSITIVOS));
+  }
+  await db.collection('sessoes_leitura').insertMany(sessoes);
+
+  console.log('\nSeed concluído:');
+  for (const c of ['usuarios', 'documentos', 'progresso', 'anotacoes', 'sessoes_leitura', 'pdfs.files', 'pdfs.chunks']) {
+    console.log(`  ${c.padEnd(16)} ${await db.collection(c).countDocuments()}`);
+  }
+  console.log('\nAs capas dos PDFs de exemplo são geradas pelo navegador na primeira vez que a biblioteca abrir.');
+  console.log(`\nPara entrar: ana@exemplo.com, bruno@exemplo.com ou carla@exemplo.com · senha ${SENHA_DEMO}\n`);
   await conexao.fechar();
 }
 

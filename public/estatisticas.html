@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leitor · Estatísticas</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2f6f73">
+  <link rel="icon" type="image/png" href="/icones/favicon.png">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+</head>
+<body>
+  <header class="topo">
+    <a class="marca-logo" href="/">📖 Leitor</a>
+    <nav class="navegacao">
+      <a href="/">Biblioteca</a>
+      <a href="/estatisticas.html" class="ativo">Estatísticas</a>
+    </nav>
+    <div class="sessao">
+      <div class="conta">
+        <span id="nome-usuario"></span>
+        <button id="sair" class="botao discreto" title="Encerrar a sessão neste aparelho">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="estatisticas">
+    <div>
+      <h1>Estatísticas de leitura</h1>
+      <p class="sub">Calculadas pelo MongoDB (aggregation) sobre a coleção time series de sessões de leitura</p>
+    </div>
+
+    <section class="blocos" aria-label="Resumo">
+      <div class="bloco"><div class="valor" id="v-hoje">—</div><div class="rotulo">lidos hoje</div></div>
+      <div class="bloco"><div class="valor" id="v-sequencia">—</div><div class="rotulo">seguidos lendo</div></div>
+      <div class="bloco"><div class="valor" id="v-total">—</div><div class="rotulo">de leitura no total</div></div>
+      <div class="bloco"><div class="valor" id="v-ritmo">—</div><div class="rotulo">ritmo médio</div></div>
+      <div class="bloco"><div class="valor" id="v-lendo">—</div><div class="rotulo">documentos em leitura</div></div>
+      <div class="bloco"><div class="valor" id="v-concluidos">—</div><div class="rotulo">documentos concluídos</div></div>
+    </section>
+
+    <section class="cartao-grafico" aria-labelledby="t-grafico">
+      <h2 id="t-grafico">Minutos lidos por dia</h2>
+      <p class="sub">Últimos 14 dias</p>
+      <div class="grafico" id="grafico" role="img"></div>
+      <details>
+        <summary>Ver como tabela</summary>
+        <table class="tabela-dados" id="tabela"></table>
+      </details>
+    </section>
+
+    <section class="cartao-grafico" aria-labelledby="t-mais-lidos">
+      <h2 id="t-mais-lidos">Mais lidos nos últimos 30 dias</h2>
+      <ul class="lista-mais-lidos" id="mais-lidos"></ul>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/estatisticas.js"></script>
+</body>
+</html>

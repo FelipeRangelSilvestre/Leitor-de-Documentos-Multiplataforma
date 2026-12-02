@@ -4,7 +4,9 @@
 // Uso (com o servidor rodando em outro terminal):
 //   npm run carga                      -> 500 dispositivos por 20 s
 //   npm run carga -- 2000 30           -> 2000 dispositivos por 30 s
+const crypto = require('crypto');
 const { MongoClient } = require('mongodb');
+const { createClient } = require('redis');
 const cfg = require('../src/config');
 
 const DISPOSITIVOS = Number(process.argv[2]) || 500;
@@ -20,6 +22,14 @@ async function main() {
   await cliente.close();
   if (!pares.length) throw new Error('Banco vazio: rode "npm run seed" antes.');
 
+  // Cada aparelho simulado ganha uma sessão de login (como se tivesse entrado no app)
+  const redis = createClient({ url: cfg.REDIS_URL });
+  await redis.connect();
+  for (const p of pares) {
+    p.token = crypto.randomBytes(32).toString('base64url');
+    await redis.set(`sessao:${p.token}`, String(p.usuario_id), { EX: 3600 });
+  }
+
   console.log(`Simulando ${pares.length} dispositivos por ${SEGUNDOS} s (1 envio a cada 2 s por dispositivo)...`);
   const latencias = [];
   let erros = 0;
@@ -34,7 +44,7 @@ async function main() {
       try {
         const r = await fetch(`${URL}/api/posicao/${p.documento_id}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json', 'x-usuario-id': String(p.usuario_id), 'x-dispositivo': `carga-${i}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.token}`, 'x-dispositivo': `carga-${i}` },
           body: JSON.stringify({ pagina, scroll_y: Math.round(Math.random() * 1000) / 1000, ts: Date.now() }),
         });
         await r.text();
@@ -49,6 +59,9 @@ async function main() {
   const t0 = Date.now();
   await Promise.all(pares.map(dispositivo));
   const duracao = (Date.now() - t0) / 1000;
+
+  for (const p of pares) await redis.del(`sessao:${p.token}`);
+  await redis.quit();
 
   latencias.sort((a, b) => a - b);
   const pct = (q) => (latencias[Math.floor(latencias.length * q)] || 0).toFixed(1);

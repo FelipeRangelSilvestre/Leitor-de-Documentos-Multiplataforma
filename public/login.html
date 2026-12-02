@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leitor · Entrar</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2f6f73">
+  <link rel="icon" type="image/png" href="/icones/favicon.png">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+</head>
+<body class="tela-login">
+  <main class="cartao-login">
+    <img src="/icones/icone-192.png" alt="" class="logo-login">
+    <h1>Leitor</h1>
+    <p class="sub">Continue a leitura de onde parou, em qualquer aparelho.</p>
+
+    <div class="abas abas-login" role="tablist">
+      <button data-modo="entrar" class="ativa" role="tab" aria-selected="true">Entrar</button>
+      <button data-modo="cadastro" role="tab" aria-selected="false">Criar conta</button>
+    </div>
+
+    <form id="formulario" novalidate>
+      <label class="campo" id="campo-nome" hidden>Nome
+        <input id="nome" autocomplete="name" maxlength="100">
+      </label>
+      <label class="campo">E-mail
+        <input id="email" type="email" autocomplete="username" required maxlength="200">
+      </label>
+      <label class="campo">Senha
+        <input id="senha" type="password" autocomplete="current-password" required minlength="6" maxlength="200">
+      </label>
+      <p id="erro" class="erro-login" role="alert" hidden></p>
+      <button id="enviar" class="botao primario largo" type="submit">Entrar</button>
+    </form>
+
+    <div class="demo-login">
+      <p><strong>Contas de demonstração</strong> (senha <code>123456</code>)</p>
+      <div class="demo-botoes">
+        <button class="chip" data-email="ana@exemplo.com">Ana Souza</button>
+        <button class="chip" data-email="bruno@exemplo.com">Bruno Lima</button>
+        <button class="chip" data-email="carla@exemplo.com">Carla Mendes</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/login.js"></script>
+</body>
+</html>

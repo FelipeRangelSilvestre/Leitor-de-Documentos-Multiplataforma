@@ -5,6 +5,7 @@ const cfg = require('./config');
 const conexao = require('./db/conexao');
 const { criarEstrutura } = require('./db/estrutura');
 const sincronizador = require('./servicos/sincronizador');
+const eventos = require('./servicos/eventos');
 
 async function main() {
   await conexao.conectar();
@@ -12,13 +13,21 @@ async function main() {
 
   const app = express();
   app.use(express.json({ limit: '2mb' }));
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  app.use(express.static(path.join(__dirname, '..', 'public'), {
+    // o navegador precisa sempre conferir se há versão nova do service worker do PWA
+    setHeaders: (res, arquivo) => { if (arquivo.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); },
+  }));
   // PDF.js servido localmente (funciona sem internet no dia da apresentação)
   app.use('/vendor/pdfjs', express.static(path.join(__dirname, '..', 'node_modules', 'pdfjs-dist', 'build')));
+  app.use('/vendor/page-flip', express.static(path.join(__dirname, '..', 'node_modules', 'page-flip', 'dist', 'js')));
 
+  // Login primeiro: as outras rotas exigem uma sessão válida
+  app.use('/api', require('./rotas/autenticacao'));
+  app.use('/api', require('./rotas/eventos'));
   app.use('/api', require('./rotas/documentos'));
   app.use('/api', require('./rotas/posicao'));
   app.use('/api', require('./rotas/anotacoes'));
+  app.use('/api', require('./rotas/estatisticas'));
   app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada' }));
 
   // Tratador de erros (Express 5 captura erros de funções async automaticamente)
@@ -29,6 +38,7 @@ async function main() {
   });
 
   sincronizador.iniciar();
+  await eventos.iniciar();
 
   const servidor = app.listen(cfg.PORTA, () => {
     console.log(`\nLeitor rodando em http://localhost:${cfg.PORTA}`);
@@ -42,6 +52,7 @@ async function main() {
   const desligar = async () => {
     console.log('\nDesligando: gravando posições pendentes...');
     sincronizador.parar();
+    await eventos.parar();
     servidor.close();
     await sincronizador.descarregarPendentes().catch(() => {});
     await conexao.fechar();

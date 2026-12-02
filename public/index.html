@@ -5,17 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leitor · Biblioteca</title>
   <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2f6f73">
+  <link rel="icon" type="image/png" href="/icones/favicon.png">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
   <header class="topo">
     <a class="marca-logo" href="/">📖 Leitor</a>
+    <nav class="navegacao">
+      <a href="/" class="ativo">Biblioteca</a>
+      <a href="/estatisticas.html">Estatísticas</a>
+    </nav>
+    <button id="instalar" class="botao" hidden title="Instalar o Leitor como app neste aparelho">⤓ Instalar app</button>
     <div class="sessao">
-      <label>Usuário
-        <select id="usuario"></select>
-      </label>
       <label>Este dispositivo
         <input id="dispositivo" maxlength="40">
       </label>
+      <div class="conta">
+        <span id="nome-usuario"></span>
+        <button id="sair" class="botao discreto" title="Encerrar a sessão neste aparelho">Sair</button>
+      </div>
     </div>
   </header>
 
@@ -23,7 +35,7 @@
     <div class="barra-titulo">
       <div>
         <h1>Minha biblioteca</h1>
-        <p class="sub">Ordenada pelos documentos abertos mais recentemente</p>
+        <p class="sub">Os abertos mais recentemente aparecem primeiro</p>
       </div>
       <label class="botao primario">
         + Enviar PDF
@@ -31,10 +43,21 @@
       </label>
     </div>
 
+    <div class="filtros">
+      <input id="busca" type="search" placeholder="Buscar pelo título..." aria-label="Buscar pelo título">
+      <div class="chips" id="chips" role="group" aria-label="Filtrar">
+        <button class="chip ativo" data-filtro="todos">Todos <small></small></button>
+        <button class="chip" data-filtro="lendo">Lendo <small></small></button>
+        <button class="chip" data-filtro="nao-iniciado">Não iniciados <small></small></button>
+        <button class="chip" data-filtro="concluido">Concluídos <small></small></button>
+      </div>
+    </div>
+
     <div id="lista" class="grade"></div>
-    <p id="vazio" class="vazio" hidden>Nenhum documento ainda. Envie um PDF para começar.</p>
+    <p id="vazio" class="vazio" hidden></p>
   </main>
 
+  <script src="/vendor/pdfjs/pdf.min.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/biblioteca.js"></script>
 </body>

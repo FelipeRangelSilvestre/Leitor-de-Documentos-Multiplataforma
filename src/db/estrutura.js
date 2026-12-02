@@ -9,6 +9,8 @@ const validadores = {
       properties: {
         nome: { bsonType: 'string', maxLength: 100 },
         email: { bsonType: 'string', pattern: '^.+@.+$' },
+        senha_hash: { bsonType: 'string', pattern: '^scrypt\\$' }, // nunca a senha em texto
+
         criado_em: { bsonType: 'date' },
       },
     },
@@ -59,7 +61,7 @@ const validadores = {
         usuario_id: { bsonType: 'objectId' },
         documento_id: { bsonType: 'objectId' },
         client_id: { bsonType: 'string' }, // UUID gerado no dispositivo (permite criar offline)
-        tipo: { enum: ['highlight', 'nota'] },
+        tipo: { enum: ['highlight', 'nota', 'marcador'] }, // marcador = página favoritada
         pagina: { bsonType: 'int', minimum: 1 },
         coords: {
           bsonType: 'object',
@@ -98,6 +100,21 @@ const indices = {
     // Anotações de um documento, por página (consulta 4)
     { key: { usuario_id: 1, documento_id: 1, pagina: 1 }, name: 'anotacoes_por_pagina' },
   ],
+  sessoes_leitura: [
+    // Estatísticas de um usuário em um período (consultas de aggregation)
+    { key: { 'meta.usuario_id': 1, inicio: -1 }, name: 'sessoes_por_usuario' },
+  ],
+};
+
+// Coleção TIME SERIES: cada documento é uma medição de ~30 s de leitura ativa.
+// O MongoDB agrupa as medições em "buckets" por meta + tempo, o que economiza
+// espaço e acelera as agregações por período.
+const SERIE_TEMPORAL = {
+  nome: 'sessoes_leitura',
+  opcoes: {
+    timeseries: { timeField: 'inicio', metaField: 'meta', granularity: 'minutes' },
+    expireAfterSeconds: 60 * 60 * 24 * 365 * 2, // guarda 2 anos de histórico
+  },
 };
 
 async function criarEstrutura(db) {
@@ -109,6 +126,10 @@ async function criarEstrutura(db) {
     } else {
       await db.createCollection(nome, { validator, validationLevel: 'strict' });
     }
+  }
+
+  if (!existentes.has(SERIE_TEMPORAL.nome)) {
+    await db.createCollection(SERIE_TEMPORAL.nome, SERIE_TEMPORAL.opcoes);
   }
 
   for (const [nome, lista] of Object.entries(indices)) {
